@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Tic Tac Toe</title>
+
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<style>
+body{
+ margin:0;
+ font-family:Segoe UI, Arial;
+ background:#0f172a;
+ color:white;
+ text-align:center;
+}
+
+.container{
+ margin-top:40px;
+ padding:25px;
+ background:#111827;
+ border-radius:12px;
+ width:360px;
+ margin-left:auto;
+ margin-right:auto;
+}
+
+.board{
+ display:grid;
+ grid-template-columns: repeat(3,100px);
+ gap:10px;
+ justify-content:center;
+ margin-top:20px;
+}
+
+.cell{
+ width:100px;
+ height:100px;
+ font-size:34px;
+ font-weight:bold;
+ border:none;
+ border-radius:8px;
+ cursor:pointer;
+ color:white;
+ background:#1f2937;
+}
+
+.cell:hover{
+ background:#374151;
+}
+
+.win{
+ background:#16a34a;
+}
+
+button{
+ margin:6px;
+ padding:10px 16px;
+ border:none;
+ border-radius:8px;
+ cursor:pointer;
+ color:white;
+ background:#2563eb;
+}
+
+button:hover{
+ background:#1d4ed8;
+}
+
+.score{
+ margin-top:10px;
+ font-size:14px;
+ color:#cbd5e1;
+}
+
+.popup-bg{
+ position:fixed;
+ inset:0;
+ background:rgba(0,0,0,0.6);
+ display:flex;
+ align-items:center;
+ justify-content:center;
+}
+
+.popup{
+ background:#111827;
+ padding:25px;
+ border-radius:10px;
+ width:260px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Tic Tac Toe</h1>
+<div id="root"></div>
+
+<script type="text/babel">
+
+const lines=[
+ [0,1,2],[3,4,5],[6,7,8],
+ [0,3,6],[1,4,7],[2,5,8],
+ [0,4,8],[2,4,6]
+];
+
+function cek(board){
+ for(let l of lines){
+  const[a,b,c]=l;
+  if(board[a] && board[a]===board[b] && board[a]===board[c]){
+   return {p:board[a],line:l};
+  }
+ }
+ return null;
+}
+
+function minimax(board,depth,isAI){
+ let r=cek(board);
+
+ if(r?.p==="O") return 10-depth;
+ if(r?.p==="X") return depth-10;
+ if(!board.includes(null)) return 0;
+
+ if(isAI){
+  let best=-999;
+  for(let i=0;i<9;i++){
+   if(board[i]===null){
+    board[i]="O";
+    let s=minimax(board,depth+1,false);
+    board[i]=null;
+    best=Math.max(best,s);
+   }
+  }
+  return best;
+ }else{
+  let best=999;
+  for(let i=0;i<9;i++){
+   if(board[i]===null){
+    board[i]="X";
+    let s=minimax(board,depth+1,true);
+    board[i]=null;
+    best=Math.min(best,s);
+   }
+  }
+  return best;
+ }
+}
+
+function aiMove(board){
+ let kosong=board.map((v,i)=>v===null?i:null).filter(v=>v!==null);
+
+ if(Math.random()<0.2){
+  return kosong[Math.floor(Math.random()*kosong.length)];
+ }
+
+ let best=-999;
+ let move=kosong[0];
+
+ for(let i=0;i<9;i++){
+  if(board[i]===null){
+   board[i]="O";
+   let s=minimax(board,0,false);
+   board[i]=null;
+
+   if(s>best){
+    best=s;
+    move=i;
+   }
+  }
+ }
+ return move;
+}
+
+function App(){
+
+ const loadScore=()=>{
+  let s=localStorage.getItem("ttt_score_v3");
+  if(!s) return {X:0,O:0,AI:0};
+  return JSON.parse(s);
+ };
+
+ const saveScore=(s)=>{
+  localStorage.setItem("ttt_score_v3",JSON.stringify(s));
+ };
+
+ const[board,setBoard]=React.useState(Array(9).fill(null));
+ const[player,setPlayer]=React.useState("X");
+ const[end,setEnd]=React.useState(false);
+ const[mode,setMode]=React.useState(null);
+ const[winLine,setWinLine]=React.useState([]);
+ const[score,setScore]=React.useState(loadScore());
+ const[popup,setPopup]=React.useState("");
+
+ function resetBoard(){
+  setBoard(Array(9).fill(null));
+  setPlayer("X");
+  setEnd(false);
+  setWinLine([]);
+ }
+
+ function clearScore(){
+  const s={X:0,O:0,AI:0};
+  setScore(s);
+  saveScore(s);
+ }
+
+ function tambahScore(p){
+  let s={...score};
+
+  if(mode==="friend"){
+   if(p==="X") s.X++;
+   if(p==="O") s.O++;
+  }else{
+   if(p==="X") s.X++;
+   if(p==="O") s.AI++;
+  }
+
+  setScore(s);
+  saveScore(s);
+ }
+
+ function click(i){
+  if(!mode) return;
+  if(board[i] || end) return;
+
+  let b=[...board];
+  b[i]=player;
+
+  let r=cek(b);
+
+  if(r){
+   setBoard(b);
+   setWinLine(r.line);
+   setEnd(true);
+   tambahScore(player);
+   setPopup("Pemain "+player+" Menang");
+   return;
+  }
+
+  if(!b.includes(null)){
+   setBoard(b);
+   setEnd(true);
+   setPopup("Seri");
+   return;
+  }
+
+  if(mode==="friend"){
+   setBoard(b);
+   setPlayer(player==="X"?"O":"X");
+   return;
+  }
+
+  setBoard(b);
+
+  setTimeout(()=>{
+   let m=aiMove(b);
+   b[m]="O";
+
+   let r2=cek(b);
+
+   if(r2){
+    setBoard([...b]);
+    setWinLine(r2.line);
+    setEnd(true);
+    tambahScore("O");
+    setPopup("Ai CyberZah Menang");
+    return;
+   }
+
+   if(!b.includes(null)){
+    setBoard([...b]);
+    setEnd(true);
+    setPopup("Seri");
+    return;
+   }
+
+   setBoard([...b]);
+  },400);
+ }
+
+ function pilih(m){
+  setMode(m);
+  resetBoard();
+ }
+
+ return(
+ <div className="container">
+
+  <div>
+   <button onClick={()=>pilih("ai")}>Main vs Ai CyberZah</button>
+   <button onClick={()=>pilih("friend")}>Main vs Teman</button>
+  </div>
+
+  <h3>
+   {mode==="ai" && "Mode: Ai_CyberZah"}
+   {mode==="friend" && "Mode: Teman"}
+   {!mode && "Pilih Mode"}
+  </h3>
+
+  {mode==="friend" && <h3>Giliran: {player}</h3>}
+  {mode==="ai" && <h3>Giliran: Kamu (X)</h3>}
+
+  <div className="board">
+   {board.map((v,i)=>(
+    <button
+     key={i}
+     className={"cell "+(winLine.includes(i)?"win":"")}
+     onClick={()=>click(i)}
+    >
+     {v}
+    </button>
+   ))}
+  </div>
+
+  <button onClick={resetBoard}>Restart</button>
+  <button onClick={clearScore}>Clear Skor</button>
+
+  {mode==="friend" && (
+   <div className="score">
+    <div>Skor X : {score.X}</div>
+    <div>Skor O : {score.O}</div>
+   </div>
+  )}
+
+  {mode==="ai" && (
+   <div className="score">
+    <div>Kamu : {score.X}</div>
+    <div>Ai CyberZah : {score.AI}</div>
+   </div>
+  )}
+
+  {popup && (
+   <div className="popup-bg">
+    <div className="popup">
+     <h3>{popup}</h3>
+     <button onClick={()=>setPopup("")}>Tutup</button>
+    </div>
+   </div>
+  )}
+
+ </div>
+ );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+
+</script>
+
+</body>
+</html>
